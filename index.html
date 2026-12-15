@@ -33,6 +33,10 @@
   input, textarea { width:100%; margin:6px 0 12px; padding:12px; border-radius:12px; border:1px solid var(--line); background:#121218; color:#fff; font-size:16px; font-family:inherit; }
   textarea { min-height:96px; resize:vertical; }
   .hp { position:absolute; left:-9999px; }
+  label.tick { display:flex; gap:12px; align-items:flex-start; color:#fff; font-size:16px; line-height:1.4; cursor:pointer; }
+  label.tick input { width:24px; height:24px; margin:2px 0 0; flex:none; accent-color:var(--accent2); }
+  .note { font-size:13px; color:#8d8b99; line-height:1.45; margin:10px 0 14px; }
+  #consentBox form { margin-bottom:4px; }
   .ok { color:#3DD68C; font-weight:600; margin-top:10px; }
   .hidden { display:none !important; }
   .thanks { color:var(--muted); margin-top:26px; line-height:1.45; white-space:pre-line; }
@@ -55,6 +59,18 @@
     <div id="socialBox" class="hidden">
       <h2>Let's stay connected</h2>
       <div id="icons" class="icons"></div>
+    </div>
+
+    <div id="consentBox" class="hidden">
+      <h2>Can we share your photo? 📣</h2>
+      <form id="consentForm">
+        <label class="tick"><input type="checkbox" id="agree"> <span>I agree that Ryan's PhotoBooth may share this photo on its social media accounts (Instagram, TikTok, Facebook).</span></label>
+        <p class="note">Only tick if everyone in the photo agrees (a parent or guardian for children). It's completely optional and doesn't affect your download. You can change your mind any time by unticking and saving again.</p>
+        <label for="cname">Your name (optional)</label>
+        <input id="cname" maxlength="60" autocomplete="name">
+        <button class="btn main" type="submit" id="csend">Save my choice</button>
+        <p id="csent" class="ok hidden"></p>
+      </form>
     </div>
 
     <div id="msgBox" class="hidden">
@@ -113,6 +129,23 @@
   if (fb) add("thumb", "Facebook", /^https?:\/\//.test(fb) ? fb : "https://facebook.com/" + encodeURIComponent(fb));
   if (/^https:\/\//.test(rv)) add("star", "Review us<br><small>(optional)</small>", rv);
   if (count) document.getElementById("socialBox").classList.remove("hidden");
+
+  // Permission to share the photo on social media (saved to your Google Sheet, "Share consent" tab).
+  if (/^https:\/\/script\.google\.com\//.test(MESSAGE_URL)) {
+    document.getElementById("consentBox").classList.remove("hidden");
+    document.getElementById("consentForm").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var agree = document.getElementById("agree").checked, btn = document.getElementById("csend"), done = document.getElementById("csent");
+      var body = new URLSearchParams({ type: "consent", photo: id, name: document.getElementById("cname").value.trim(), agree: agree ? "yes" : "no" });
+      btn.disabled = true; btn.textContent = "Saving…";
+      fetch(MESSAGE_URL, { method: "POST", mode: "no-cors", body: body })
+        .then(function () {
+          done.textContent = agree ? "Thank you! You've allowed us to share this photo. 💜" : "Saved — we won't share this photo.";
+          done.classList.remove("hidden"); btn.disabled = false; btn.textContent = "Save my choice";
+        })
+        .catch(function () { btn.disabled = false; btn.textContent = "Couldn't save — try again"; });
+    });
+  }
 
   // Guest messages go to your Google Sheet (see the setup steps).
   if (/^https:\/\/script\.google\.com\//.test(MESSAGE_URL)) {
