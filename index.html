@@ -6,7 +6,7 @@
 <title>Your photo · Ryan's PhotoBooth</title>
 <script>
   /* ===== SETTING: paste your guest-message address (Google Apps Script web app URL) between the quotes ===== */
-  var MESSAGE_URL = "https://script.google.com/macros/s/AKfycbzzZxDF8kC4O4lw2E8q_9ypLig_KjJIR6oeyhiHSAoU9akDcywiQThQJ9N27bi279qz/exec";
+  var MESSAGE_URL = "";
 </script>
 <style>
   :root { --accent:#320B98; --accent2:#6A4FC9; --bg:#0F0F12; --card:#1C1C22; --line:#34343f; --muted:#B9B7C6; }
@@ -61,13 +61,22 @@
       <div id="icons" class="icons"></div>
     </div>
 
+    <div id="detailsBox" class="hidden">
+      <h2>Your details (optional)</h2>
+      <form id="detailsForm" onsubmit="return false">
+        <label for="name">Name</label>
+        <input id="name" maxlength="60" autocomplete="name">
+        <label for="email">Email address</label>
+        <input id="email" type="email" maxlength="120" autocomplete="email" inputmode="email" placeholder="you@example.com">
+        <p class="note" style="margin-bottom:0">All optional. Used only to contact you about your photo; sent with your choice and message below.</p>
+      </form>
+    </div>
+
     <div id="consentBox" class="hidden">
       <h2>Can we share your photo? 📣</h2>
       <form id="consentForm">
         <label class="tick"><input type="checkbox" id="agree"> <span>I agree that Ryan's PhotoBooth may share this photo on its social media accounts (Instagram, TikTok, Facebook).</span></label>
         <p class="note">Only tick if everyone in the photo agrees (a parent or guardian for children). It's completely optional and doesn't affect your download. You can change your mind any time by unticking and saving again.</p>
-        <label for="cname">Your name (optional)</label>
-        <input id="cname" maxlength="60" autocomplete="name">
         <button class="btn main" type="submit" id="csend">Save my choice</button>
         <p id="csent" class="ok hidden"></p>
       </form>
@@ -76,8 +85,6 @@
     <div id="msgBox" class="hidden">
       <h2>Leave us a message 💬</h2>
       <form id="msgForm">
-        <label for="name">Your name (optional)</label>
-        <input id="name" name="name" maxlength="60" autocomplete="name">
         <label for="message">Message</label>
         <textarea id="message" name="message" maxlength="600" required placeholder="Write a wish for the hosts, or tell us how it was…"></textarea>
         <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -131,14 +138,28 @@
   if (count) document.getElementById("socialBox").classList.remove("hidden");
 
   // Permission to share the photo on social media (saved to your Google Sheet, "Share consent" tab).
+  function details() {
+    return {
+      name: document.getElementById("name").value.trim(),
+      email: document.getElementById("email").value.trim()
+    };
+  }
+  function post(fields) {
+    var d = details(), body = new URLSearchParams({ photo: id, name: d.name, email: d.email });
+    for (var k in fields) body.append(k, fields[k]);
+    return fetch(MESSAGE_URL, { method: "POST", mode: "no-cors", body: body });
+  }
+
   if (/^https:\/\/script\.google\.com\//.test(MESSAGE_URL)) {
+    document.getElementById("detailsBox").classList.remove("hidden");
     document.getElementById("consentBox").classList.remove("hidden");
     document.getElementById("consentForm").addEventListener("submit", function (ev) {
       ev.preventDefault();
       var agree = document.getElementById("agree").checked, btn = document.getElementById("csend"), done = document.getElementById("csent");
-      var body = new URLSearchParams({ type: "consent", photo: id, name: document.getElementById("cname").value.trim(), agree: agree ? "yes" : "no" });
+      var em = document.getElementById("email");
+      if (em.value.trim() && !em.checkValidity()) { em.reportValidity(); return; }
       btn.disabled = true; btn.textContent = "Saving…";
-      fetch(MESSAGE_URL, { method: "POST", mode: "no-cors", body: body })
+      post({ type: "consent", agree: agree ? "yes" : "no" })
         .then(function () {
           done.textContent = agree ? "Thank you! You've allowed us to share this photo. 💜" : "Saved — we won't share this photo.";
           done.classList.remove("hidden"); btn.disabled = false; btn.textContent = "Save my choice";
@@ -154,12 +175,13 @@
       ev.preventDefault();
       var f = ev.target, send = document.getElementById("send");
       if (f.website.value) return; // spam trap
-      var body = new URLSearchParams({ photo: id, name: f.name.value.trim(), message: f.message.value.trim() });
+      var em = document.getElementById("email");
+      if (em.value.trim() && !em.checkValidity()) { em.reportValidity(); return; }
       send.disabled = true; send.textContent = "Sending…";
-      fetch(MESSAGE_URL, { method: "POST", mode: "no-cors", body: body })
+      post({ message: f.message.value.trim() })
         .then(function () {
           document.getElementById("sent").classList.remove("hidden");
-          send.classList.add("hidden"); f.message.disabled = true; f.name.disabled = true;
+          send.classList.add("hidden"); f.message.disabled = true;
         })
         .catch(function () { send.disabled = false; send.textContent = "Couldn't send — try again"; });
     });
